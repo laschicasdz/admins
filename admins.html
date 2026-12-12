@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Las Chicas - Admin Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.admin {
+    max-width: 1100px;
+    margin: 50px auto;
+    padding: 25px;
+}
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+.stat, .card-box {
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    margin-bottom: 25px;
+    box-shadow: 0 6px 20px #00000008;
+}
+.stat h2 {
+    color: #92745d;
+    margin-top: 8px;
+}
+.admin input, .admin select {
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    width: 100%;
+    margin: 10px 0;
+    font-family: inherit;
+}
+.item-row {
+    padding: 15px;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.btn-brown {
+    background: #92745d;
+    color: white;
+    border: 0;
+    padding: 10px 16px;
+    border-radius: 4px;
+    margin: 4px;
+    cursor: pointer;
+    font-family: inherit;
+}
+.btn-brown:hover {
+    background: #40352e;
+}
+.btn-light {
+    background: #eee5da;
+    color: #40352e;
+    border: 0;
+    padding: 10px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+}
+.login-box {
+    max-width: 420px;
+    margin: 80px auto;
+    background: white;
+    padding: 35px;
+    border-radius: 10px;
+    box-shadow: 0 10px 30px #0000000d;
+}
+.error-msg {
+    color: #a33a3a;
+    margin-top: 10px;
+    font-size: 14px;
+}
+@media (max-width: 650px) {
+    .stats { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login-box">
+    <h2>Las Chicas</h2>
+    <p>Staff & Admin Login</p>
+
+    <form id="loginForm">
+        <input type="email" id="staffEmail" placeholder="Staff email" required>
+        <input type="password" id="staffPassword" placeholder="Password" required>
+        <button type="submit" class="btn-brown" style="width:100%;margin-top:12px;">
+            Sign In
+        </button>
+    </form>
+    <p id="loginError" class="error-msg"></p>
+</div>
+
+<div id="dashboardView" class="admin" hidden>
+    <div class="topbar">
+        <div>
+            <h1>Las Chicas</h1>
+            <p id="staffInfo">ADMIN DASHBOARD</p>
+        </div>
+        <button id="logoutBtn" class="btn-light">Sign Out</button>
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <p>Total Customers</p>
+            <h2 id="total">0</h2>
+        </div>
+        <div class="stat">
+            <p>Total Visits</p>
+            <h2 id="visits">0</h2>
+        </div>
+        <div class="stat">
+            <p>Rewards Available</p>
+            <h2 id="rewards">0</h2>
+        </div>
+    </div>
+
+    <div class="card-box">
+        <h2>Appointments</h2>
+        <div id="appointmentsList"></div>
+    </div>
+
+    <div class="card-box">
+        <h2>Customer Loyalty Management</h2>
+        <input id="search" placeholder="Search by name or phone">
+        <div id="customerList"></div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ryhygtvpyndpoljkoyss.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_DV026EC3iUd3twcANC_Nvw_G6zSWVxX";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+);
+
+const loginView = document.getElementById("loginView");
+const dashboardView = document.getElementById("dashboardView");
+const loginForm = document.getElementById("loginForm");
+const loginError = document.getElementById("loginError");
+const logoutBtn = document.getElementById("logoutBtn");
+
+loginForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    loginError.textContent = "";
+
+    const email = document.getElementById("staffEmail").value.trim();
+    const password = document.getElementById("staffPassword").value;
+
+    const { error } = await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+    });
+
+    if (error) {
+        loginError.textContent = error.message;
+        return;
+    }
+
+    await initDashboard();
+});
+
+logoutBtn.addEventListener("click", async function () {
+    await supabaseClient.auth.signOut();
+    dashboardView.hidden = true;
+    loginView.hidden = false;
+});
+
+async function checkSession() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session) {
+        await initDashboard();
+    } else {
+        loginView.hidden = false;
+        dashboardView.hidden = true;
+    }
+}
+
+async function initDashboard() {
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    loginView.hidden = true;
+    dashboardView.hidden = false;
+
+    if (user?.email) {
+        document.getElementById("staffInfo").textContent =
+            "ADMIN DASHBOARD — " + user.email;
+    }
+
+    await Promise.all([renderCustomers(), renderAppointments()]);
+}
+
+async function renderCustomers() {
+    const { data: customers, error } = await supabaseClient
+        .from("customers")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        console.error(error);
+        return;
+    }
+
+    const list = document.getElementById("customerList");
+    const entries = customers || [];
+
+    document.getElementById("total").textContent = entries.length;
+    document.getElementById("visits").textContent =
+        entries.reduce((sum, c) => sum + c.visits, 0);
+    document.getElementById("rewards").textContent =
+        entries.filter(c => c.reward_available).length;
+
+    const search = document.getElementById("search").value.toLowerCase().trim();
+    list.innerHTML = "";
+
+    const filtered = entries.filter(c =>
+        c.name.toLowerCase().includes(search) ||
+        c.phone.includes(search)
+    );
+
+    if (filtered.length === 0) {
+        list.innerHTML = "<p>No matching customers found.</p>";
+        return;
+    }
+
+    filtered.forEach(c => {
+        const div = document.createElement("div");
+        div.className = "item-row";
+
+        const details = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = c.name;
+
+        const info = document.createElement("p");
+        info.textContent =
+            c.phone + " — " + c.visits + "/10 visits" +
+            (c.reward_available ? " (Free service unlocked!)" : "");
+
+        details.append(name, info);
+
+        const addBtn = document.createElement("button");
+        addBtn.className = "btn-brown";
+        addBtn.textContent = c.visits >= 10 ? "Max Visits (10/10)" : "Add Visit";
+        addBtn.disabled = c.visits >= 10;
+
+        addBtn.onclick = async () => {
+            const nextVisits = Math.min(10, c.visits + 1);
+            const rewardUnlocked = nextVisits >= 10;
+
+            const { error: updateError } = await supabaseClient
+                .from("customers")
+                .update({
+                    visits: nextVisits,
+                    reward_available: rewardUnlocked
+                })
+                .eq("id", c.id);
+
+            if (!updateError) {
+                await renderCustomers();
+            }
+        };
+
+        div.append(details, addBtn);
+        list.appendChild(div);
+    });
+}
+
+async function renderAppointments() {
+    const { data: appointments, error } = await supabaseClient
+        .from("appointments")
+        .select("*")
+        .order("appointment_date", { ascending: true });
+
+    const list = document.getElementById("appointmentsList");
+    if (error) {
+        list.innerHTML = "<p>Could not load appointments.</p>";
+        console.error(error);
+        return;
+    }
+
+    list.innerHTML = "";
+    if (!appointments || appointments.length === 0) {
+        list.innerHTML = "<p>No appointments yet.</p>";
+        return;
+    }
+
+    appointments.forEach(app => {
+        const div = document.createElement("div");
+        div.className = "item-row";
+
+        const info = document.createElement("div");
+        info.innerHTML =
+            "<strong>" + app.customer_name + "</strong> (" + app.customer_phone + ")<br>" +
+            "<span>Service: " + app.service + " | Date: " + app.appointment_date +
+            " | Status: <strong>" + app.status + "</strong></span>";
+
+        const actions = document.createElement("div");
+
+        const confirmBtn = document.createElement("button");
+        confirmBtn.className = "btn-brown";
+        confirmBtn.textContent = "Confirm";
+        confirmBtn.onclick = async () => {
+            await supabaseClient
+                .from("appointments")
+                .update({ status: "confirmed" })
+                .eq("id", app.id);
+            await renderAppointments();
+        };
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.className = "btn-light";
+        cancelBtn.textContent = "Cancel";
+        cancelBtn.onclick = async () => {
+            await supabaseClient
+                .from("appointments")
+                .update({ status: "cancelled" })
+                .eq("id", app.id);
+            await renderAppointments();
+        };
+
+        actions.append(confirmBtn, cancelBtn);
+        div.append(info, actions);
+        list.appendChild(div);
+    });
+}
+
+document.getElementById("search").addEventListener("input", renderCustomers);
+
+checkSession();
+</script>
+<div class="admin-bg-banner"></div>
+
+</body>
+</html>
