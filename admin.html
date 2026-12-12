@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Las Chicas - Admin Dashboard</title>
 <link rel="stylesheet" href="style.css">
-
 <style>
 .admin {
     max-width: 1100px;
@@ -64,7 +62,9 @@
     cursor: pointer;
     font-family: inherit;
 }
-.btn-brown:hover { background: #40352e; }
+.btn-brown:hover {
+    background: #40352e;
+}
 .btn-light {
     background: #eee5da;
     color: #40352e;
@@ -87,49 +87,11 @@
     margin-top: 10px;
     font-size: 14px;
 }
-.review-card {
-    border: 1px solid #eee5da;
-    border-radius: 9px;
-    padding: 20px;
-    margin-top: 18px;
-    background: #fffaf5;
-}
-.review-card h3 {
-    color: #40352e;
-    margin-bottom: 8px;
-}
-.review-stars {
-    color: #c69b52;
-    font-size: 23px;
-    margin: 10px 0;
-}
-.review-photo {
-    display: block;
-    width: 100%;
-    max-width: 320px;
-    max-height: 280px;
-    object-fit: cover;
-    border-radius: 8px;
-    margin: 15px 0;
-}
-.review-status {
-    color: #92745d;
-    font-weight: bold;
-    margin: 10px 0;
-}
-.review-actions {
-    margin-top: 12px;
-}
-.review-message {
-    margin-top: 12px;
-    color: #92745d;
-}
 @media (max-width: 650px) {
     .stats { grid-template-columns: 1fr; }
 }
 </style>
 </head>
-
 <body>
 
 <div id="loginView" class="login-box">
@@ -147,7 +109,6 @@
 </div>
 
 <div id="dashboardView" class="admin" hidden>
-
     <div class="topbar">
         <div>
             <h1>Las Chicas</h1>
@@ -181,28 +142,9 @@
         <input id="search" placeholder="Search by name or phone">
         <div id="customerList"></div>
     </div>
-
-    <!-- CUSTOMER REVIEWS -->
-    <div class="card-box" id="reviewsSection">
-        <h2>Customer Reviews</h2>
-        <p>Manage customer ratings, comments and photos.</p>
-
-        <select id="reviewFilter">
-            <option value="pending">Pending Reviews</option>
-            <option value="approved">Approved Reviews</option>
-            <option value="rejected">Rejected Reviews</option>
-            <option value="all">All Reviews</option>
-        </select>
-
-        <p id="reviewsCount"></p>
-        <div id="reviewsAdminList">Loading reviews...</div>
-        <p id="reviewAdminMessage" class="review-message"></p>
-    </div>
-
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <script>
 const SUPABASE_URL = "https://ryhygtvpyndpoljkoyss.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_DV026EC3iUd3twcANC_Nvw_G6zSWVxX";
@@ -218,7 +160,7 @@ const loginForm = document.getElementById("loginForm");
 const loginError = document.getElementById("loginError");
 const logoutBtn = document.getElementById("logoutBtn");
 
-loginForm.addEventListener("submit", async function(e) {
+loginForm.addEventListener("submit", async function (e) {
     e.preventDefault();
     loginError.textContent = "";
 
@@ -238,7 +180,7 @@ loginForm.addEventListener("submit", async function(e) {
     await initDashboard();
 });
 
-logoutBtn.addEventListener("click", async function() {
+logoutBtn.addEventListener("click", async function () {
     await supabaseClient.auth.signOut();
     dashboardView.hidden = true;
     loginView.hidden = false;
@@ -246,7 +188,6 @@ logoutBtn.addEventListener("click", async function() {
 
 async function checkSession() {
     const { data: { session } } = await supabaseClient.auth.getSession();
-
     if (session) {
         await initDashboard();
     } else {
@@ -256,38 +197,16 @@ async function checkSession() {
 }
 
 async function initDashboard() {
-    const { data: { user }, error } = await supabaseClient.auth.getUser();
-
-    if (error || !user) {
-        loginView.hidden = false;
-        dashboardView.hidden = true;
-        return;
-    }
-
-    const allowedEmails = [
-        "douaarim05@gmail.com",
-        "Ikrambaha9@gmail.com"
-    ];
-
-    if (!allowedEmails.includes((user.email || "").toLowerCase())) {
-        await supabaseClient.auth.signOut();
-        loginView.hidden = false;
-        dashboardView.hidden = true;
-        loginError.textContent = "This account is not authorized.";
-        return;
-    }
-
+    const { data: { user } } = await supabaseClient.auth.getUser();
     loginView.hidden = true;
     dashboardView.hidden = false;
 
-    document.getElementById("staffInfo").textContent =
-        "ADMIN DASHBOARD — " + user.email;
+    if (user?.email) {
+        document.getElementById("staffInfo").textContent =
+            "ADMIN DASHBOARD — " + user.email;
+    }
 
-    await Promise.all([
-        renderCustomers(),
-        renderAppointments(),
-        renderReviews()
-    ]);
+    await Promise.all([renderCustomers(), renderAppointments()]);
 }
 
 async function renderCustomers() {
@@ -298,8 +217,6 @@ async function renderCustomers() {
 
     if (error) {
         console.error(error);
-        document.getElementById("customerList").textContent =
-            "Could not load customers: " + error.message;
         return;
     }
 
@@ -308,21 +225,20 @@ async function renderCustomers() {
 
     document.getElementById("total").textContent = entries.length;
     document.getElementById("visits").textContent =
-        entries.reduce((sum, c) => sum + (Number(c.visits) || 0), 0);
+        entries.reduce((sum, c) => sum + c.visits, 0);
     document.getElementById("rewards").textContent =
         entries.filter(c => c.reward_available).length;
 
     const search = document.getElementById("search").value.toLowerCase().trim();
-
     list.innerHTML = "";
 
     const filtered = entries.filter(c =>
-        (c.name || "").toLowerCase().includes(search) ||
-        (c.phone || "").includes(search)
+        c.name.toLowerCase().includes(search) ||
+        c.phone.includes(search)
     );
 
     if (filtered.length === 0) {
-        list.textContent = "No matching customers found.";
+        list.innerHTML = "<p>No matching customers found.</p>";
         return;
     }
 
@@ -348,18 +264,17 @@ async function renderCustomers() {
 
         addBtn.onclick = async () => {
             const nextVisits = Math.min(10, c.visits + 1);
+            const rewardUnlocked = nextVisits >= 10;
 
             const { error: updateError } = await supabaseClient
                 .from("customers")
                 .update({
                     visits: nextVisits,
-                    reward_available: nextVisits >= 10
+                    reward_available: rewardUnlocked
                 })
                 .eq("id", c.id);
 
-            if (updateError) {
-                alert(updateError.message);
-            } else {
+            if (!updateError) {
                 await renderCustomers();
             }
         };
@@ -376,17 +291,15 @@ async function renderAppointments() {
         .order("appointment_date", { ascending: true });
 
     const list = document.getElementById("appointmentsList");
-
     if (error) {
-        list.textContent = "Could not load appointments: " + error.message;
+        list.innerHTML = "<p>Could not load appointments.</p>";
         console.error(error);
         return;
     }
 
     list.innerHTML = "";
-
     if (!appointments || appointments.length === 0) {
-        list.textContent = "No appointments yet.";
+        list.innerHTML = "<p>No appointments yet.</p>";
         return;
     }
 
@@ -395,46 +308,33 @@ async function renderAppointments() {
         div.className = "item-row";
 
         const info = document.createElement("div");
-
-        const name = document.createElement("strong");
-        name.textContent = app.customer_name;
-
-        const details = document.createElement("p");
-        details.textContent =
-            app.customer_phone + " | Service: " + app.service +
-            " | Date: " + app.appointment_date +
-            " | Status: " + app.status;
-
-        info.append(name, details);
+        info.innerHTML =
+            "<strong>" + app.customer_name + "</strong> (" + app.customer_phone + ")<br>" +
+            "<span>Service: " + app.service + " | Date: " + app.appointment_date +
+            " | Status: <strong>" + app.status + "</strong></span>";
 
         const actions = document.createElement("div");
 
         const confirmBtn = document.createElement("button");
         confirmBtn.className = "btn-brown";
         confirmBtn.textContent = "Confirm";
-
         confirmBtn.onclick = async () => {
-            const { error } = await supabaseClient
+            await supabaseClient
                 .from("appointments")
                 .update({ status: "confirmed" })
                 .eq("id", app.id);
-
-            if (error) alert(error.message);
-            else await renderAppointments();
+            await renderAppointments();
         };
 
         const cancelBtn = document.createElement("button");
         cancelBtn.className = "btn-light";
         cancelBtn.textContent = "Cancel";
-
         cancelBtn.onclick = async () => {
-            const { error } = await supabaseClient
+            await supabaseClient
                 .from("appointments")
                 .update({ status: "cancelled" })
                 .eq("id", app.id);
-
-            if (error) alert(error.message);
-            else await renderAppointments();
+            await renderAppointments();
         };
 
         actions.append(confirmBtn, cancelBtn);
@@ -443,139 +343,11 @@ async function renderAppointments() {
     });
 }
 
-/* CUSTOMER REVIEWS */
-
-async function renderReviews() {
-    const list = document.getElementById("reviewsAdminList");
-    const filter = document.getElementById("reviewFilter").value;
-    const message = document.getElementById("reviewAdminMessage");
-
-    list.textContent = "Loading reviews...";
-    message.textContent = "";
-
-    let query = supabaseClient
-        .from("reviews")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-    if (filter !== "all") {
-        query = query.eq("status", filter);
-    }
-
-    const { data: reviews, error } = await query;
-
-    if (error) {
-        console.error("Reviews error:", error);
-        list.textContent = "Could not load reviews: " + error.message;
-        return;
-    }
-
-    list.innerHTML = "";
-
-    document.getElementById("reviewsCount").textContent =
-        (reviews || []).length + " review(s)";
-
-    if (!reviews || reviews.length === 0) {
-        list.textContent = "No reviews in this category.";
-        return;
-    }
-
-    reviews.forEach(review => {
-        const card = document.createElement("div");
-        card.className = "review-card";
-
-        const name = document.createElement("h3");
-        name.textContent = review.customer_name || "Anonymous";
-
-        const service = document.createElement("p");
-        service.textContent = "Service: " + review.service;
-
-        const stars = document.createElement("div");
-        stars.className = "review-stars";
-        stars.textContent =
-            "★".repeat(review.rating) + "☆".repeat(5 - review.rating);
-
-        const comment = document.createElement("p");
-        comment.textContent = review.review_text;
-
-        const status = document.createElement("p");
-        status.className = "review-status";
-        status.textContent = "Status: " + review.status;
-
-        card.append(name, service, stars, comment, status);
-
-        if (review.photo_url) {
-            const img = document.createElement("img");
-            img.className = "review-photo";
-            img.src = review.photo_url;
-            img.alt = "Customer review photo";
-            img.loading = "lazy";
-            img.onerror = () => {
-                img.alt = "Photo could not be loaded";
-            };
-            card.appendChild(img);
-        }
-
-        const actions = document.createElement("div");
-        actions.className = "review-actions";
-
-        if (review.status !== "approved") {
-            const approveBtn = document.createElement("button");
-            approveBtn.className = "btn-brown";
-            approveBtn.textContent = "Approve";
-
-            approveBtn.onclick = async () => {
-                await updateReviewStatus(review.id, "approved");
-            };
-
-            actions.appendChild(approveBtn);
-        }
-
-        if (review.status !== "rejected") {
-            const rejectBtn = document.createElement("button");
-            rejectBtn.className = "btn-light";
-            rejectBtn.textContent = "Reject";
-
-            rejectBtn.onclick = async () => {
-                await updateReviewStatus(review.id, "rejected");
-            };
-
-            actions.appendChild(rejectBtn);
-        }
-
-        card.appendChild(actions);
-        list.appendChild(card);
-    });
-}
-
-async function updateReviewStatus(id, newStatus) {
-    const message = document.getElementById("reviewAdminMessage");
-
-    message.textContent = "Updating...";
-
-    const { error } = await supabaseClient
-        .from("reviews")
-        .update({ status: newStatus })
-        .eq("id", id);
-
-    if (error) {
-        console.error(error);
-        message.textContent = "Could not update review: " + error.message;
-        return;
-    }
-
-    message.textContent = "Review updated successfully!";
-    await renderReviews();
-}
-
-document.getElementById("reviewFilter")
-    .addEventListener("change", renderReviews);
-
-document.getElementById("search")
-    .addEventListener("input", renderCustomers);
+document.getElementById("search").addEventListener("input", renderCustomers);
 
 checkSession();
 </script>
+<div class="admin-bg-banner"></div>
 
 </body>
 </html>
